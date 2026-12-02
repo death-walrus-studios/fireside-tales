@@ -12,7 +12,7 @@ declare global {
 
 // Cloudflare's bot check. It usually passes without a click, and only asks when
 // something looks off. Returns the current token and a reset for after a send.
-export function useTurnstile() {
+export function useTurnstile(action: "submit" | "feedback") {
 	const ref = useRef<HTMLDivElement>(null);
 	const widget = useRef<string | null>(null);
 	const [token, setToken] = useState("");
@@ -25,6 +25,7 @@ export function useTurnstile() {
 				if (stopped || !window.turnstile || !ref.current || !config.turnstileSiteKey) return false;
 				widget.current = window.turnstile.render(ref.current, {
 					sitekey: config.turnstileSiteKey,
+					action,
 					theme: "dark",
 					appearance: "interaction-only",
 					callback: (value: string) => setToken(value),
@@ -38,7 +39,7 @@ export function useTurnstile() {
 			}
 		}).catch(() => {});
 		return () => { stopped = true; clearInterval(timer); };
-	}, []);
+	}, [action]);
 
 	const reset = () => {
 		setToken("");

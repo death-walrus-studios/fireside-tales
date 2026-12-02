@@ -66,17 +66,28 @@ function ipSalt(request: Request, env: Env): string {
 	throw new Error("IP_SALT isn't set");
 }
 
-async function verifyTurnstile(request: Request, env: Env, token: unknown, ip: string): Promise<boolean> {
+// Each form renders the widget with its own action, so a token from one form can't be
+// spent on the other. The hostname must be this site's (or localhost when working locally).
+async function verifyTurnstile(request: Request, env: Env, token: unknown, ip: string, action: string): Promise<boolean> {
 	// Without the secret, only local work skips the check. The live site refuses instead.
 	if (!env.TURNSTILE_SECRET) return isLocal(request);
-	if (typeof token !== "string" || !token) return false;
-	const body = new FormData();
-	body.append("secret", env.TURNSTILE_SECRET);
-	body.append("response", token);
-	if (ip) body.append("remoteip", ip);
-	const result = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
-	const data = (await result.json()) as { success?: boolean };
-	return data.success === true;
+	if (typeof token !== "string" || !token || token.length > 2048) return false;
+	const hosts = new Set([new URL(env.SITE_URL).hostname]);
+	if (isLocal(request)) ["localhost", "127.0.0.1"].forEach((host) => hosts.add(host));
+	const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token });
+	if (ip) body.set("remoteip", ip);
+	try {
+		const result = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+			method: "POST",
+			body,
+			signal: AbortSignal.timeout(10_000),
+		});
+		if (!result.ok) return false;
+		const data = (await result.json()) as { success?: boolean; action?: string; hostname?: string };
+		return data.success === true && data.action === action && hosts.has(String(data.hostname));
+	} catch {
+		return false;
+	}
 }
 
 // What anyone may see of an approved story.
@@ -244,7 +255,7 @@ async function submit(request: Request, env: Env, ctx: ExecutionContext): Promis
 	}
 	if (body.agree !== true) return fail("Please agree to the sharing terms first.");
 	const ip = request.headers.get("cf-connecting-ip") ?? "";
-	if (!(await verifyTurnstile(request, env, body.turnstileToken, ip))) {
+	if (!(await verifyTurnstile(request, env, body.turnstileToken, ip, "submit"))) {
 		return fail("Couldn't confirm you're a person. Please try again.", 403);
 	}
 	return createSubmission(request, env, ctx, ip, body, "web", DAILY_LIMIT);
@@ -382,7 +393,7 @@ async function sendFeedback(request: Request, env: Env, ctx: ExecutionContext): 
 		return fail("That didn't look like a message.");
 	}
 	const ip = request.headers.get("cf-connecting-ip") ?? "";
-	if (!(await verifyTurnstile(request, env, body.turnstileToken, ip))) {
+	if (!(await verifyTurnstile(request, env, body.turnstileToken, ip, "feedback"))) {
 		return fail("Couldn't confirm you're a person. Please try again.", 403);
 	}
 	const kind = FEEDBACK_KINDS.includes(String(body.kind)) ? String(body.kind) : "other";

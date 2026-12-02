@@ -25,7 +25,7 @@ export function FeedbackPage() {
 	const [sending, setSending] = useState(false);
 	const [error, setError] = useState("");
 	const [sent, setSent] = useState(false);
-	const turnstile = useTurnstile();
+	const turnstile = useTurnstile("feedback");
 
 	const send = async (event: React.FormEvent) => {
 		event.preventDefault();

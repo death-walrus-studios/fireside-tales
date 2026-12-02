@@ -59,7 +59,7 @@ export function SubmitForm() {
 	const [sending, setSending] = useState(false);
 	const [error, setError] = useState<{ message: string; details: string[] } | null>(null);
 	const [sent, setSent] = useState<{ receipt: string; title: string; emailed: boolean } | null>(null);
-	const turnstile = useTurnstile();
+	const turnstile = useTurnstile("submit");
 
 	useEffect(() => { api<Config>("/api/config").then((c) => setRulesets(c.rulesets)).catch(() => {}); }, []);
 	useEffect(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* drafts are a convenience */ } }, [draft]);
