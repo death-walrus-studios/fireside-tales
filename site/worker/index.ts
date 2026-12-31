@@ -806,7 +806,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 		const path = url.pathname;
 		try {
 			if (request.method === "GET" && (PAGE_PATHS.has(path) || WEEK_PAGE.test(path))) return page(request, env, path);
-			if (request.method === "GET" && path === "/sitemap.xml") return await sitemap(env);
+			if ((request.method === "GET" || request.method === "HEAD") && path === "/sitemap.xml") return await sitemap(env);
 			if (path === "/api/config" && request.method === "GET") {
 				return json({ turnstileSiteKey: env.TURNSTILE_SITE_KEY, rulesets: RULESETS, week: weekStart() });
 			}
